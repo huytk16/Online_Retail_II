@@ -1,0 +1,19 @@
+{
+  "total_revenue_gbp": 17685460.64,
+  "total_orders": 36969,
+  "total_customers": 5878,
+  "total_products": 4631,
+  "avg_order_value_gbp": 478.39,
+  "uk_revenue_pct": 82.93,
+  "rfm_segments": {
+    "Champions": 1482,
+    "Loyal Customers": 1221,
+    "Need Attention": 1178,
+    "Lost": 513,
+    "Recent Customers": 443,
+    "Promising": 385,
+    "At Risk": 353,
+    "Hibernating": 303
+  },
+  "month1_avg_retention_pct": 21.2
+}

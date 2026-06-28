@@ -1,0 +1,17 @@
+{
+  "TotalRevenue": "Quantity \u00d7 Price \u2014 line item revenue in GBP",
+  "Year": "Year extracted from InvoiceDate",
+  "Month": "Month extracted from InvoiceDate",
+  "YearMonth": "Year-Month period for time series aggregation",
+  "DayOfWeek": "0=Monday...6=Sunday",
+  "Hour": "Hour of day for purchase time analysis",
+  "Recency": "Days since last purchase (lower = more recent)",
+  "Frequency": "Number of unique invoices",
+  "Monetary": "Total revenue from customer",
+  "R_Score": "Recency score 1-5 (5 = most recent)",
+  "F_Score": "Frequency score 1-5 (5 = most frequent)",
+  "M_Score": "Monetary score 1-5 (5 = highest spender)",
+  "RFM_Total": "Sum of R+F+M scores (max=15)",
+  "Segment": "Business segment label from RFM scores",
+  "CohortMonth": "Month of customer's first purchase"
+}

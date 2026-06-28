@@ -1,0 +1,31 @@
+{
+  "dataset": "Online Retail II",
+  "source": "UCI Machine Learning Repository",
+  "file": "online_retail_II.xlsx",
+  "total_rows_raw": 1067371,
+  "columns": [
+    "Invoice",
+    "StockCode",
+    "Description",
+    "Quantity",
+    "InvoiceDate",
+    "Price",
+    "Customer ID",
+    "Country",
+    "_source_sheet"
+  ],
+  "field_definitions": {
+    "Invoice": "Invoice number (C prefix = cancellation)",
+    "StockCode": "Product SKU code",
+    "Description": "Product name",
+    "Quantity": "Units per transaction (negative = return)",
+    "InvoiceDate": "Date and time of invoice",
+    "Price": "Unit price in GBP",
+    "Customer ID": "Unique customer identifier (nullable)",
+    "Country": "Country of customer"
+  },
+  "date_range": {
+    "start": "2009-12-01 07:45:00",
+    "end": "2011-12-09 12:50:00"
+  }
+}

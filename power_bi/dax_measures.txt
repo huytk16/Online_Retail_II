@@ -1,0 +1,204 @@
+// =========================================================================
+// DAX MEASURES FOR EXECUTIVE BI REPORTING (CEO & MANAGER REPORT)
+// Paste these DAX measures into your Power BI model.
+// =========================================================================
+
+// -------------------------------------------------------------------------
+// 1. CORE PERFORMANCE METRICS
+// -------------------------------------------------------------------------
+
+Total Revenue = 
+SUM(Fact_Sales[Revenue])
+
+
+Total Orders = 
+DISTINCTCOUNT(Fact_Sales[Invoice])
+
+
+Total Customers = 
+DISTINCTCOUNT(Fact_Sales[Customer ID])
+
+
+Average Order Value (AOV) = 
+DIVIDE([Total Revenue], [Total Orders], 0)
+
+
+Average Items Per Order = 
+DIVIDE(SUM(Fact_Sales[Quantity]), [Total Orders], 0)
+
+
+// -------------------------------------------------------------------------
+// 2. TIME INTELLIGENCE & PERIOD-OVER-PERIOD
+// -------------------------------------------------------------------------
+
+Previous Month Revenue = 
+CALCULATE(
+    [Total Revenue],
+    DATEADD(Dim_Date[DateKey], -1, MONTH)
+)
+
+
+MoM Revenue Growth % = 
+VAR PrevRev = [Previous Month Revenue]
+VAR CurrentRev = [Total Revenue]
+RETURN
+DIVIDE(CurrentRev - PrevRev, PrevRev, 0)
+
+
+YoY Revenue Growth % = 
+VAR PrevYearRev = CALCULATE([Total Revenue], SAMEPERIODLASTYEAR(Dim_Date[DateKey]))
+RETURN
+DIVIDE([Total Revenue] - PrevYearRev, PrevYearRev, 0)
+
+
+// -------------------------------------------------------------------------
+// 3. COHORT RETENTION ANALYTICS
+// -------------------------------------------------------------------------
+// Setup:
+//   1. Create a calculated table for Cohort Columns (M+0, M+1, M+2...):
+//      Go to Modeling -> New Table:
+//      Cohort_Periods = GENERATESERIES(0, 24, 1)
+//      Rename the column to "Months Offset".
+//   2. Use Dim_Customer[CohortMonth] for Matrix Rows.
+//   3. Use Cohort_Periods[Months Offset] for Matrix Columns.
+//   4. Add the [Retention Rate %] measure to Values.
+
+Cohort Size (New Customers) = 
+VAR SelectedCohort = SELECTEDVALUE(Dim_Customer[CohortMonth])
+RETURN
+CALCULATE(
+    [Total Customers],
+    Dim_Customer[CohortMonth] = SelectedCohort
+)
+
+
+Retained Customers = 
+VAR SelectedCohort = SELECTEDVALUE(Dim_Customer[CohortMonth])
+VAR SelectedOffset = SELECTEDVALUE(Cohort_Periods[Months Offset])
+RETURN
+IF(
+    ISBLANK(SelectedCohort) || ISBLANK(SelectedOffset),
+    BLANK(),
+    CALCULATE(
+        [Total Customers],
+        FILTER(
+            Fact_Sales,
+            VAR CustomerFirstDate = RELATED(Dim_Customer[FirstPurchaseDate])
+            VAR CustomerCohort = RELATED(Dim_Customer[CohortMonth])
+            VAR TransactionDate = Fact_Sales[DateKey]
+            VAR MonthsDiff = DATEDIFF(CustomerFirstDate, TransactionDate, MONTH)
+            RETURN
+            CustomerCohort = SelectedCohort && MonthsDiff = SelectedOffset
+        )
+    )
+)
+
+
+Retention Rate % = 
+DIVIDE([Retained Customers], [Cohort Size (New Customers)], 0)
+
+
+// -------------------------------------------------------------------------
+// 4. RFM CUSTOMER SEGMENTATION (CALCULATED COLUMNS)
+// -------------------------------------------------------------------------
+// Copy & paste this code to create a Calculated Column in your 'Dim_Customer' table:
+// Go to Dim_Customer -> New Column:
+
+Customer_RFM_Segment = 
+VAR CustID = Dim_Customer[Customer ID]
+
+// Calculate Recency (Days since last purchase as of dataset snapshot date: Dec 10, 2011)
+VAR MaxInvoiceDate = CALCULATE(MAX(Fact_Sales[DateKey]), Fact_Sales[Customer ID] = CustID)
+VAR RecencyDays = DATEDIFF(MaxInvoiceDate, DATE(2011, 12, 10), DAY)
+
+// Calculate Frequency (Total Invoices)
+VAR FrequencyVal = CALCULATE(DISTINCTCOUNT(Fact_Sales[Invoice]), Fact_Sales[Customer ID] = CustID)
+
+// Calculate Monetary (Total Revenue)
+VAR MonetaryVal = CALCULATE(SUM(Fact_Sales[Revenue]), Fact_Sales[Customer ID] = CustID)
+
+// Scoring Recency (1-5, 5 being most recent)
+VAR R_Score = 
+    IF(RecencyDays <= 30, 5,
+    IF(RecencyDays <= 90, 4,
+    IF(RecencyDays <= 180, 3,
+    IF(RecencyDays <= 365, 2, 1))))
+
+// Scoring Frequency (1-5, 5 being most frequent)
+VAR F_Score = 
+    IF(FrequencyVal >= 15, 5,
+    IF(FrequencyVal >= 8, 4,
+    IF(FrequencyVal >= 4, 3,
+    IF(FrequencyVal >= 2, 2, 1))))
+
+// Scoring Monetary (1-5, 5 being highest spender)
+VAR M_Score = 
+    IF(MonetaryVal >= 5000, 5,
+    IF(MonetaryVal >= 2000, 4,
+    IF(MonetaryVal >= 1000, 3,
+    IF(MonetaryVal >= 350, 2, 1)))
+
+RETURN
+    // Segment logic matching our analysis pipeline
+    IF(R_Score >= 4 && F_Score >= 4 && M_Score >= 4, "Champions",
+    IF(R_Score >= 3 && F_Score >= 3 && M_Score >= 3, "Loyal Customers",
+    IF(R_Score >= 4 && F_Score <= 2 && M_Score <= 2, "Recent Customers",
+    IF(R_Score >= 3 && F_Score >= 3 && M_Score >= 1, "Promising",
+    IF(R_Score <= 2 && F_Score >= 4 && M_Score >= 4, "At Risk",
+    IF(R_Score <= 2 && F_Score <= 2 && M_Score <= 2, "Lost",
+    IF(R_Score <= 2 && F_Score <= 3 && M_Score >= 3, "Need Attention",
+    "Hibernating")))))))
+
+
+Customer_Macro_Segment = 
+SWITCH(
+    Dim_Customer[Customer_RFM_Segment],
+    "Champions", "VIP & Loyal",
+    "Loyal Customers", "VIP & Loyal",
+    "Recent Customers", "New & Potential",
+    "Promising", "New & Potential",
+    "Need Attention", "At Risk",
+    "At Risk", "At Risk",
+    "Lost", "Inactive / Lost",
+    "Hibernating", "Inactive / Lost",
+    "Unclassified"
+)
+
+
+// Calculated Column in 'Fact_Sales' table:
+// Go to Fact_Sales -> New Column:
+
+Hour = HOUR(Fact_Sales[InvoiceDate])
+
+
+// -------------------------------------------------------------------------
+// 5. DYNAMIC CARD SUB-LABELS (REFERENCE LABELS)
+// -------------------------------------------------------------------------
+
+Revenue Sub Label = 
+VAR Growth = [MoM Revenue Growth %]
+RETURN
+IF(
+    ISBLANK(Growth),
+    "No prior month data",
+    FORMAT(Growth, "+0.0%;-0.0%;0.0%") & " vs last month"
+)
+
+
+Orders Sub Label = 
+FORMAT([Average Items Per Order], "0.0") & " items per order (avg)"
+
+
+Customers Sub Label = 
+VAR Growth = [YoY Revenue Growth %]
+RETURN
+IF(
+    ISBLANK(Growth),
+    "No prior year data",
+    FORMAT(Growth, "+0.0%;-0.0%;0.0%") & " YoY Growth"
+)
+
+
+AOV Sub Label = 
+"Average revenue per invoice"
+

@@ -1,0 +1,12 @@
+{
+  "raw_rows": 1067371,
+  "clean_rows": 793609,
+  "removed": {
+    "cancellations": 19494,
+    "missing_customer_id": 242257,
+    "invalid_quantity": 0,
+    "invalid_price": 71,
+    "duplicates": 11940
+  },
+  "retention_rate": 74.35
+}
